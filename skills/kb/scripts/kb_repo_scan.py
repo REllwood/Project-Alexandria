@@ -13,12 +13,16 @@ Usage:
 
 Output: JSON to stdout (or --out file). Keys:
   name, path, is_git, remote, head, branch, file_count, loc_total,
-  languages[], structure[], entry_points[], dependencies{},
+  languages[], structure[], modules[], entry_points[], dependencies{},
   internal_edges[], contributors[], hotspots[], ownership{}, recent_commits[]
+`modules` are the folders that act as parts of the codebase, for example "src/api".
+`internal_edges` and `ownership` use the same names.
 """
 import argparse
+import ast
 import json
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -145,8 +149,11 @@ def detect_entry_points(root, files):
             data = json.load(open(pj, encoding="utf-8"))
             if data.get("main"):
                 hits.append({"file": data["main"], "why": "package.json main"})
-            for k in (data.get("bin") or {}):
-                hits.append({"file": str((data["bin"] or {})[k]), "why": f"bin: {k}"})
+            bins = data.get("bin") or {}
+            if isinstance(bins, str):              # the short form, for a package with one command
+                bins = {data.get("name", "command"): bins}
+            for k, target in bins.items():
+                hits.append({"file": str(target), "why": f"bin: {k}"})
             start = (data.get("scripts") or {}).get("start")
             if start:
                 hits.append({"file": "package.json", "why": f"npm start: {start}"})
@@ -231,53 +238,128 @@ def detect_dependencies(root):
     return deps
 
 
+GROUPING_DIRS = {"src", "source", "lib", "libs", "app", "apps", "packages", "modules",
+                 "crates", "services"}
+NOT_MAIN_CODE_DIRS = {"test", "tests", "spec", "e2e", "docs", "doc", "examples", "example",
+                "scripts", "tools", "benchmarks", "migrations"}
+
+
+def find_modules(files):
+    code_dirs = {tuple(rel.replace("\\", "/").split("/")[:-1]) for rel, _ in files
+                 if os.path.splitext(rel)[1].lower() in CODE_EXTS}
+    modules = set()
+
+    def add_modules_under(prefix):
+        depth = len(prefix)
+        children = {d[depth] for d in code_dirs if len(d) > depth and d[:depth] == prefix}
+        main_code = {c for c in children if c.lower() not in NOT_MAIN_CODE_DIRS}
+        for c in children:
+            folder = prefix + (c,)
+            has_folders = any(len(d) > depth + 1 and d[:depth + 1] == folder for d in code_dirs)
+            groups_modules = c.lower() in GROUPING_DIRS or main_code == {c}
+            if has_folders and groups_modules:
+                if folder in code_dirs:
+                    modules.add("/".join(folder))
+                add_modules_under(folder)
+            else:
+                modules.add("/".join(folder))
+    add_modules_under(())
+    return modules
+
+
+def module_of(path, modules):
+    parts = path.replace("\\", "/").split("/")
+    for n in range(len(parts), 0, -1):
+        if "/".join(parts[:n]) in modules:
+            return "/".join(parts[:n])
+    return top_segment(path)
+
+
 # ---------------------------------------------------- internal import graph
-PY_IMPORT = re.compile(r"^\s*(?:from\s+(\.[\w.]*|\w[\w.]*)\s+import|import\s+(\w[\w.]*))", re.M)
 JS_IMPORT = re.compile(r"""(?:import[^'"]*from\s*|require\s*\(\s*|import\s*\(\s*)['"]([^'"]+)['"]""")
+STDLIB = getattr(sys, "stdlib_module_names", frozenset())       # Python 3.10+
 
 
-def build_import_graph(root, files, max_files):
-    top_dirs = {top_segment(rel) for rel, _ in files} - {"(root)"}
-    edges = Counter()
-    scanned = 0
-    for rel, full in files:
-        ext = os.path.splitext(rel)[1].lower()
-        if ext not in (".py", ".js", ".jsx", ".ts", ".tsx"):
+def module_or_its_submodules(base, names, importable):
+    for name in names or [""]:
+        submodule = "/".join(base + [name])
+        yield submodule if name and submodule in importable else "/".join(base)
+
+
+def python_imports(text, rel, importable):
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return
+    folder = rel.split("/")[:-1]
+    # An import can start from any parent folder that is not itself a package, or from
+    # src/, which is how tests outside src/ reach an installed package.
+    roots = [folder[:n] for n in range(len(folder), -1, -1)
+             if "/".join(folder[:n] + ["__init__"]) not in importable] + [["src"]]
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            wanted = [(a.name.split("."), [], 0) for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            wanted = [((node.module or "").split(".") if node.module else [],
+                       [a.name for a in node.names], node.level)]
+        else:
             continue
-        if scanned >= max_files:
-            break
-        scanned += 1
-        src_dir = top_segment(rel)
+        for mod, names, level in wanted:
+            if not level and mod[0] in STDLIB:
+                continue
+            for root in ([folder[:len(folder) - level + 1]] if level else roots):
+                base = root + mod
+                if "/".join(base) in importable or not base:
+                    yield from module_or_its_submodules(base, names, importable)
+                    break
+
+
+def js_imports(text, rel, importable):
+    for m in JS_IMPORT.finditer(text):
+        spec = m.group(1)
+        if spec.startswith("."):
+            yield posixpath.normpath(posixpath.join(posixpath.dirname(rel), spec))
+        elif spec.startswith(("@/", "~/")):        # the usual alias for src/ or the repo root
+            for path in ("src/" + spec[2:], spec[2:]):
+                if path in importable:
+                    yield path
+                    break
+
+
+def build_import_graph(files, modules, max_files):
+    rels = [(rel.replace("\\", "/"), full) for rel, full in files]
+    importable = set()
+    for rel, _ in rels:
+        importable.add(os.path.splitext(rel)[0])
+        parts = rel.split("/")[:-1]
+        importable.update("/".join(parts[:n]) for n in range(1, len(parts) + 1))
+    sources = [(rel, full) for rel, full in rels
+               if os.path.splitext(rel)[1].lower() in (".py", ".js", ".jsx", ".ts", ".tsx")]
+    edges = Counter()
+    for rel, full in sources[:max_files]:
         try:
-            text = open(full, encoding="utf-8", errors="ignore").read()
+            with open(full, encoding="utf-8", errors="ignore") as fh:
+                text = fh.read()
         except OSError:
             continue
-        if ext == ".py":
-            for m in PY_IMPORT.finditer(text):
-                mod = (m.group(1) or m.group(2) or "").lstrip(".")
-                target = mod.split(".")[0]
-                if target and target in top_dirs and target != src_dir:
-                    edges[(src_dir, target)] += 1
-        else:
-            for m in JS_IMPORT.finditer(text):
-                spec = m.group(1)
-                if spec.startswith("."):
-                    resolved = os.path.normpath(os.path.join(os.path.dirname(rel), spec))
-                    target = top_segment(resolved.replace("\\", "/"))
-                    if target and target in top_dirs and target != src_dir:
-                        edges[(src_dir, target)] += 1
+        find = python_imports if rel.endswith(".py") else js_imports
+        here = module_of(rel, modules)
+        for path in find(text, rel, importable):
+            target = module_of(path, modules)
+            if target in modules and target != here:
+                edges[(here, target)] += 1
     return [{"from": a, "to": b, "weight": w}
-            for (a, b), w in sorted(edges.items(), key=lambda x: -x[1])]
+            for (a, b), w in sorted(edges.items(), key=lambda x: (-x[1], x[0]))]
 
 
 # ----------------------------------------------------------------- git data
-def git_contributors(path):
+def git_contributors(path, modules):
     log = run(path, "log", "--no-merges", "-n", "8000",
               "--pretty=format:@@%an|%ae|%ad", "--date=short", "--numstat")
     if not log:
         return [], {}, []
     people = {}
-    ownership = defaultdict(Counter)   # top_dir -> Counter(author -> commits-ish)
+    ownership = defaultdict(Counter)   # module -> Counter(author -> commits-ish)
     cur = None
     for line in log.splitlines():
         if line.startswith("@@"):
@@ -297,7 +379,7 @@ def git_contributors(path):
                 ins, dele, fpath = parts
                 cur["insertions"] += int(ins) if ins.isdigit() else 0
                 cur["deletions"] += int(dele) if dele.isdigit() else 0
-                ownership[top_segment(fpath)][cur["name"] or cur["email"]] += 1
+                ownership[module_of(fpath, modules)][cur["name"] or cur["email"]] += 1
     contributors = sorted(people.values(), key=lambda p: p["commits"], reverse=True)
     own = {d: [{"name": n, "edits": c} for n, c in cnt.most_common(3)]
            for d, cnt in ownership.items()}
@@ -331,6 +413,7 @@ def scan(path, max_import_files):
         sys.exit(f"error: not a directory: {path}")
     files = walk_repo(path)
     langs, loc_total = analyze_languages(files)
+    modules = find_modules(files)
     report = {
         "name": os.path.basename(path),
         "path": path,
@@ -340,9 +423,10 @@ def scan(path, max_import_files):
         "loc_total": loc_total,
         "languages": langs,
         "structure": analyze_structure(path, files),
+        "modules": sorted(modules),
         "entry_points": detect_entry_points(path, files),
         "dependencies": detect_dependencies(path),
-        "internal_edges": build_import_graph(path, files, max_import_files),
+        "internal_edges": build_import_graph(files, modules, max_import_files),
         "contributors": [], "hotspots": [], "ownership": {}, "recent_commits": [],
     }
     if report["is_git"]:
@@ -350,7 +434,7 @@ def scan(path, max_import_files):
                             run(path, "config", "--get", "remote.origin.url").strip() or None)
         report["head"] = run(path, "rev-parse", "HEAD").strip() or None
         report["branch"] = run(path, "rev-parse", "--abbrev-ref", "HEAD").strip() or None
-        report["contributors"], report["ownership"], _ = git_contributors(path)
+        report["contributors"], report["ownership"], _ = git_contributors(path, modules)
         report["hotspots"] = git_hotspots(path)
         report["recent_commits"] = git_recent(path)
     return report

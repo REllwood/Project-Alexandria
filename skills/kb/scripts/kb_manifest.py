@@ -29,6 +29,7 @@ Usage:
   }
 """
 import argparse
+import contextlib
 import datetime as _dt
 import hashlib
 import json
@@ -36,9 +37,17 @@ import os
 import subprocess
 import sys
 
+try:
+    import fcntl
+except ImportError:          # Windows
+    fcntl = None
+    import msvcrt
+
 MANIFEST_NAME = ".manifest.json"
+LOCK_NAME = ".manifest.lock"
 RAW_DIR = ".raw"
 SKIP_NAMES = {".DS_Store", ".manifest.json", "Thumbs.db"}
+REPO_SCAN_OUTPUT_PREFIX = "_scan-"
 
 
 def now_iso():
@@ -57,14 +66,26 @@ def manifest_path(kb):
     return os.path.join(kb, MANIFEST_NAME)
 
 
+@contextlib.contextmanager
+def manifest_lock(kb):
+    with open(os.path.join(kb, LOCK_NAME), "a+") as fh:
+        if fcntl:
+            fcntl.flock(fh, fcntl.LOCK_EX)
+        else:
+            fh.seek(0)
+            msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
+        yield
+
+
 def load_manifest(kb):
     p = manifest_path(kb)
     if os.path.exists(p):
         try:
             with open(p, "r", encoding="utf-8") as fh:
                 data = json.load(fh)
-        except (json.JSONDecodeError, OSError):
-            data = {}
+        except ValueError as e:
+            sys.exit(f"error: {p} is not valid JSON ({e}). Repair it or restore it from "
+                     f"git. Nothing was changed.")
     else:
         data = {}
     data.setdefault("kb", os.path.basename(os.path.abspath(kb)))
@@ -73,11 +94,15 @@ def load_manifest(kb):
     return data
 
 
+def write_atomically(path, text):
+    with open(path + ".tmp", "w", encoding="utf-8") as fh:
+        fh.write(text)
+    os.replace(path + ".tmp", path)
+
+
 def save_manifest(kb, data):
     data["updated"] = now_iso()
-    with open(manifest_path(kb), "w", encoding="utf-8") as fh:
-        json.dump(data, fh, indent=2, ensure_ascii=False)
-        fh.write("\n")
+    write_atomically(manifest_path(kb), json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
 
 def iter_raw_files(kb):
@@ -87,7 +112,7 @@ def iter_raw_files(kb):
     for root, dirs, files in os.walk(raw):
         dirs[:] = [d for d in dirs if not d.startswith(".")]
         for name in files:
-            if name in SKIP_NAMES or name.startswith("."):
+            if name in SKIP_NAMES or name.startswith((".", REPO_SCAN_OUTPUT_PREFIX)):
                 continue
             full = os.path.join(root, name)
             rel = os.path.relpath(full, raw)
@@ -134,7 +159,8 @@ def cmd_status(args):
             "kind": (prev or {}).get("kind", guess_kind(rel)),
         })
 
-    deleted = sorted(set(known) - seen)
+    deleted = sorted(k for k in set(known) - seen
+                     if not os.path.basename(k).startswith(REPO_SCAN_OUTPUT_PREFIX))
     counts["deleted"] = len(deleted)
 
     repos = []
@@ -240,7 +266,11 @@ def main():
     t = sub.add_parser("touch"); t.add_argument("--kb", required=True); t.set_defaults(fn=cmd_touch)
 
     args = ap.parse_args()
-    args.fn(args)
+    if args.cmd == "status":
+        args.fn(args)
+    else:
+        with manifest_lock(args.kb):
+            args.fn(args)
 
 
 if __name__ == "__main__":
