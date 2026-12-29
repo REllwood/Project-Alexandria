@@ -5,9 +5,8 @@
 #
 # Codex / OpenCode discover skills recursively under ~/.codex/skills, so we
 # symlink the whole skills/ dir there.
-# Claude Code does NOT load user-level ~/.claude/skills — it loads skills from a
-# project's .claude/skills or from an installed PLUGIN. So for Claude Code we
-# print the local-plugin install steps (the plugin bundles skills+commands+agents).
+# For Claude Code we print the plugin install steps, because the plugin bundles
+# the skills, the slash commands and the subagents in one install.
 set -euo pipefail
 
 PKG="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

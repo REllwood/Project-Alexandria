@@ -5,7 +5,7 @@
   },
   "metadata": {
     "description": "Alexandria \u2014 per-client knowledge bases in Obsidian, for Claude Code and Codex.",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "plugins": [
     {

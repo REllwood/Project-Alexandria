@@ -10,6 +10,7 @@ Resolve the vault root (kb conventions).
 ## Create
 - **Client**: `python3 "<vault>/.kb/bin/kb_init.py" client --vault "<vault>" --client "<C>"` → link it under `## Clients` in `index.md`.
 - **KB**: `python3 "<vault>/.kb/bin/kb_init.py" kb --vault "<vault>" --client "<C>" --kb "<P>"` → link it under `## Knowledge bases` in `<C>/_client.md`.
+- **Link paths use the folder name.** Each command prints the folder it made, and `kb_init` removes characters such as `/`, `#` and `&` from folder names. The display text can keep the real name, as in `[[SOW 7/_index|SOW #7]]`.
 - **Custom subfolder** (topic area inside a KB): create the folder; if it will hold many notes, add a short MoC note linking it from `_index.md`.
 
 ## Rename / move (preserve links)

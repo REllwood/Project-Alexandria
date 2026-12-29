@@ -81,9 +81,15 @@ def write_json(path, obj, overwrite=False):
     return write_file(path, json.dumps(obj, indent=2) + "\n", overwrite=overwrite)
 
 
+def inside_yaml_double_quotes(value):
+    return json.dumps(value, ensure_ascii=False)[1:-1]
+
+
 def render(text, **kw):
     for k, v in kw.items():
-        text = text.replace("%" + k + "%", v)
+        text = (text.replace(f"%{k}_FOLDER%", slug(v))
+                    .replace(f"%{k}_YAML%", inside_yaml_double_quotes(v))
+                    .replace(f"%{k}%", v))
     return text
 
 
@@ -405,7 +411,7 @@ def scaffold_templates(vault):
 # ------------------------------------------------------------------- seed files
 VAULT_INDEX = """---
 type: vault-index
-title: "%NAME% — Knowledge Base"
+title: "%NAME_YAML% — Knowledge Base"
 tags: [index]
 updated: %DATE%
 ---
@@ -442,7 +448,7 @@ Each KB's own state lives in `<Client>/<KB>/.manifest.json`.
 
 CLIENT_HUB = """---
 type: client
-client: "%CLIENT%"
+client: "%CLIENT_YAML%"
 tags: [client]
 status: active
 created: %DATE%
@@ -455,7 +461,7 @@ updated: %DATE%
 > Status:: active  ·  Owner::
 
 ## Knowledge bases
-<!-- one link per project KB, e.g. [[%CLIENT%/Billing-Platform/_index|Billing Platform]] -->
+<!-- one link per project KB, e.g. [[%CLIENT_FOLDER%/Billing-Platform/_index|Billing Platform]] -->
 
 ## Key people
 <!-- see ./People/ — stakeholders and engineers across this client's KBs -->
@@ -465,9 +471,9 @@ updated: %DATE%
 
 KB_INDEX_SEED = """---
 type: index
-title: "%PROJECT% — Index"
-client: "%CLIENT%"
-project: "%PROJECT%"
+title: "%PROJECT_YAML% — Index"
+client: "%CLIENT_YAML%"
+project: "%PROJECT_YAML%"
 tags: [index, moc]
 status: active
 created: %DATE%
@@ -477,7 +483,7 @@ updated: %DATE%
 # %PROJECT%
 
 > [!abstract] Knowledge base
-> Client:: [[%CLIENT%/_client|%CLIENT%]]  ·  Project:: %PROJECT%  ·  Updated:: %DATE%
+> Client:: [[%CLIENT_FOLDER%/_client|%CLIENT%]]  ·  Project:: %PROJECT%  ·  Updated:: %DATE%
 
 ## Start here
 _Nothing ingested yet. Drop files into `.raw/` and say `ingest`._
@@ -495,16 +501,16 @@ _Nothing ingested yet. Drop files into `.raw/` and say `ingest`._
 ## Meetings (timeline)
 
 ## Open questions
-![[%PROJECT%/questions|Open questions]]
+![[%PROJECT_FOLDER%/questions|Open questions]]
 
 ## Glossary
-![[%PROJECT%/glossary|Glossary]]
+![[%PROJECT_FOLDER%/glossary|Glossary]]
 """
 
 HOT_SEED = """---
 type: hotcache
-client: "%CLIENT%"
-project: "%PROJECT%"
+client: "%CLIENT_YAML%"
+project: "%PROJECT_YAML%"
 updated: %DATE%
 ---
 
@@ -526,8 +532,8 @@ _Append-only, most recent first. Each ingest/update/lint adds a dated line._
 
 QUESTIONS_SEED = """---
 type: questions
-client: "%CLIENT%"
-project: "%PROJECT%"
+client: "%CLIENT_YAML%"
+project: "%PROJECT_YAML%"
 tags: [questions]
 updated: %DATE%
 ---
@@ -539,8 +545,8 @@ _Unknowns the KB has surfaced but not yet answered. `lint` and `autoresearch` wo
 
 GLOSSARY_SEED = """---
 type: glossary
-client: "%CLIENT%"
-project: "%PROJECT%"
+client: "%CLIENT_YAML%"
+project: "%PROJECT_YAML%"
 tags: [glossary]
 updated: %DATE%
 ---
@@ -554,6 +560,7 @@ GITIGNORE = """.DS_Store
 .obsidian/workspace*
 .obsidian/cache
 .trash/
+.manifest.lock
 **/__pycache__/
 """
 
@@ -675,15 +682,16 @@ def cmd_vault(args):
             except (OSError, subprocess.SubprocessError):
                 pass
 
+    first_kb = None
     if args.client and args.kb:
-        make_kb(vault, args.client, args.kb)
+        first_kb = os.path.relpath(make_kb(vault, args.client, args.kb), vault).replace(os.sep, "/")
 
     register_vault(vault, args.name)
     print(json.dumps({
         "vault": vault,
         "runtime_scripts": copied,
         "git": bool(args.git),
-        "first_kb": (f"{args.client}/{args.kb}" if args.client and args.kb else None),
+        "first_kb": first_kb,
         "registry": REGISTRY,
     }, indent=2))
 

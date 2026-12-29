@@ -6,7 +6,7 @@ A portable **Agent Skills** package that builds and maintains detailed, per-clie
 
 ## Install (skill discovery)
 
-**Claude Code** — `~/.claude/skills` is not a discovery path; install as a **plugin** (bundles all skills + commands + agents). In a Claude Code session:
+**Claude Code** — install as a **plugin** (bundles all skills + commands + agents). In a Claude Code session:
 
 ```
 /plugin marketplace add REllwood/Project-Alexandria
@@ -43,7 +43,7 @@ bash bin/install.sh cursor    # writes ~/.cursor/commands/alex.md
 Each `skills/<name>/SKILL.md` carries `name` + `description` (with trigger phrases) and lists what it calls/spawns under "Composition".
 
 ## Agents (Claude Code subagents, for parallelism)
-`agents/`: `kb-source-agent` (one source → notes), `kb-repo-agent` (one repo → architecture), `kb-research-agent` (one question → cited note), `kb-lint-agent` (read-only KB scan). Orchestrators fan these out in parallel in Claude Code; in Codex/others the same work runs sequentially. Discover them by symlinking into `~/.claude/agents/` (the installer does this).
+`agents/`: `kb-source-agent` (one source or batch → its own notes), `kb-repo-agent` (one repo → architecture), `kb-research-agent` (one question → cited note), `kb-lint-agent` (read-only KB scan). Orchestrators fan these out in parallel in Claude Code; in Codex/others the same work runs sequentially. Each agent writes only its own notes, and the orchestrator files what the agent returns. The plugin carries the agents, and `bin/install-project.sh` links them into a project's `.claude/agents/`.
 
 ## Model
 

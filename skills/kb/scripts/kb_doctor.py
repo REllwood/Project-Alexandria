@@ -113,7 +113,7 @@ def main():
             add(OK if pend == 0 else WARN, f"{rel}: {pend} source(s) pending",
                 "run /kb-update" if pend else "")
         except Exception:
-            add(WARN, f"{rel}: manifest unreadable", "re-run kb-setup")
+            add(WARN, f"{rel}: manifest unreadable", "repair .manifest.json, or restore it from git")
     report(rows)
 
 

@@ -15,6 +15,8 @@ batch build-spec is derived from it. This is what keeps the output trustworthy i
 
 ## 3. Linked — the graph is the product
 - Link people, concepts, decisions, and related notes with `[[wikilinks]]`. Aim for **zero orphans**.
+- **Name the project when you link a page that every project has** (`Overview`, `Decisions Log`, `Action Items`, `Stakeholder Map`, `People Relationships`, `questions`, `glossary`, `_index`), as in `[[Billing Platform/Overview|Overview]]`. From a note in a subfolder, Obsidian opens the shortest matching path in the whole vault, so a bare `[[Overview]]` can open another client's page.
+- **Link an alias through its note**, as in `[[Samuel Lee|Sam]]`. Obsidian does not resolve `[[Sam]]` on its own.
 - **One note per real entity** — resolve aliases/duplicates (e.g. "Sam" = Samuel Lee) and record `aliases`.
 
 ## 4. Accurate identity & roles

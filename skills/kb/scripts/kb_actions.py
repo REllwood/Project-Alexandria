@@ -37,7 +37,13 @@ def base(f):
     return os.path.splitext(os.path.basename(f))[0]
 
 
+def without_note_links_except_daily_notes(text):
+    text = re.sub(r'\[\[(\d{4}-\d{2}-\d{2})\]\]', r'\1', text)
+    return WIKILINK_RE.sub("", text)
+
+
 def parse_due(text):
+    text = without_note_links_except_daily_notes(text)
     m = DUE_RE.search(text)
     if m:
         return m.group(1)

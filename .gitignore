@@ -1,4 +1,8 @@
 __pycache__/
 *.pyc
 .DS_Store
-.claude/settings.local.json
+.claude/
+.forge/
+.agents/
+.planning/
+.100x/

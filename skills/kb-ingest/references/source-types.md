@@ -2,7 +2,7 @@
 
 `.raw/` is immutable. Copy the source in first, then read it. Compute nothing by hand that the manifest already hashes.
 
-**Easiest path:** `python3 "<vault>/.kb/bin/kb_extract.py" "<file>"` extracts text from `.docx` (via `textutil`), `.pptx`, `.xlsx`, `.txt`/`.csv` using only the standard library — no pandoc needed. For PDFs, use the Read tool (it reads PDFs directly). The per-format notes below are detail / fallback.
+**Easiest path:** `python3 "<vault>/.kb/bin/kb_extract.py" "<file>"` extracts text from `.docx` (via `textutil`), `.pptx`, `.xlsx`, `.txt`/`.csv` using only the standard library — no pandoc needed. For PDFs, use the Read tool (it reads PDFs directly). **If the output starts with a `PARTIAL` line, you have only part of the file.** Run the command again with the `--start` value it gives, and repeat until there is no such line, before you write the note. The per-format notes below are detail / fallback.
 
 ## PDF
 Use the Read tool directly on the `.pdf` — it extracts text (and reads scanned pages). For PDFs over ~10 pages, read in page ranges (`pages: "1-10"`, then `"11-20"`). Capture: title, authors, dates, key sections, figures/tables worth noting, and any People/orgs.
