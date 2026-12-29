@@ -26,7 +26,7 @@ Resolve the vault root and target KB (kb skill conventions). For several KBs, sp
 When open questions remain and the user wants them filled, **delegate to kb-research** (it spawns a kb-research-agent per question, files cited `#researched` notes, and resolves items in `questions.md`). Gated on `.kb/config.json` `autoresearch: true`, an available web tool, and user approval. The research program (limits, source preferences, honesty rules) is in `references/autoresearch.md`.
 
 ## Finish
-Regenerate the persistent review note: `python3 "<vault>/.kb/bin/kb_review.py" --kb "<KB dir>"` → `_review.md` ("Needs your attention": un-ingested sources, broken links, orphans, thin notes, open Decisions/questions). Then prepend a dated summary to `log.md` (what was checked/fixed/remains), refresh `hot.md` if focus changed, and commit if `git_autocommit` is on. Give the user a short scorecard and point them at [[_review|Needs your attention]].
+Regenerate the persistent review note: `python3 "<vault>/.kb/bin/kb_review.py" --kb "<KB dir>"` → `_review.md` ("Needs your attention": un-ingested sources, broken links, links that open another client's page, orphans, thin notes, open Decisions/questions). The same command rebuilds `Action Items.md`. Then prepend a dated summary to `log.md` (what was checked/fixed/remains), refresh `hot.md` if focus changed, and commit if `git_autocommit` is on. Give the user a short scorecard and point them at [[_review|Needs your attention]].
 
 ## References
 - `references/autoresearch.md` — research program: source preferences, confidence scoring, limits.

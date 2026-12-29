@@ -120,7 +120,7 @@ Seven dependency-free Python helpers (copied into every vault's `.kb/bin/`):
 - `kb_repo_scan.py` — analyze a repo: languages, structure, entry points, dependencies, import graph, Git contributors/hotspots/ownership.
 - `kb_extract.py` — read `.docx` / `.pptx` / `.xlsx` / `.eml` / `.txt` to text (stdlib, using `textutil`/`pandoc` when present).
 - `kb_doctor.py` — preflight health check with one-line fixes.
-- `kb_review.py` — generate the "Needs your attention" review note.
+- `kb_review.py` — generate the "Needs your attention" review note and rebuild `Action Items.md`.
 - `kb_actions.py` — roll up open action items by owner / due date into `Action Items.md`.
 
 **23 composable skills** (the `kb` router + focused capabilities — `kb-ingest`, `kb-ask`, `kb-compose`, `kb-architecture`, `kb-people`, `kb-decisions`, `kb-actions`, `kb-update`, `kb-lint`, `kb-doctor`, …) orchestrate reading sources, writing cross-linked notes, and the post-write protocol (index → log → hot cache → provenance → commit). Skills call each other and fan out background subagents for big batches.

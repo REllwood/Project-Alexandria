@@ -14,8 +14,8 @@ Do:
 3. Create (respect `<vault>/.kb/config.json` `codebase_depth`):
    - `Architecture/<Repo> Overview.md` — purpose, languages, structure, entry points, external dependencies, branch/head, notable hotspots.
    - `Architecture/<Repo> Dependencies.md` — a Mermaid graph from `internal_edges`; list external deps by manifest file; flag cycles.
-   - `Architecture/<Module>.md` per significant top-level dir (responsibilities, imports/imported-by, key files, owners). Title-Case capitalised filenames (never lowercase).
-4. **Engineers & ownership**: from `contributors`, create/update client-level `People/<Name>.md` with `role: engineer` (commit counts, active date range); from `ownership`, write a "who owns what" section linking engineers ↔ modules. Dedupe authors by name/email.
+   - `Architecture/<Module>.md` per significant entry in `modules` (responsibilities, imports/imported-by, key files, owners). Title-Case capitalised filenames (never lowercase).
+4. **Ownership**: from `ownership`, write a "who owns what" section in the overview that links each module to its top engineers as `[[Name]]`. Do not create or edit `People/` notes, because other agents may write them at the same time. Return the contributors instead.
 5. Register: `python3 "<vault>/.kb/bin/kb_manifest.py" record-repo --kb "<KB dir>" --name "<repo>" --path "<repo>"`.
 
-Return a concise summary: notes created, top contributors, ownership highlights, and any risks (hotspots, dependency cycles). Do not commit.
+Return a concise summary: notes created, every contributor (name, emails, commit count, first and last commit date, and the modules they edit most) for the orchestrator to file as `People/` notes, ownership highlights, and any risks (hotspots, dependency cycles). Do not commit.

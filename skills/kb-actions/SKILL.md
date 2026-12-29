@@ -14,7 +14,7 @@ Prerequisite: resolve the vault root and target KB (kb conventions). If the clie
 python3 "<vault>/.kb/bin/kb_actions.py" --kb "<KB dir>"          # writes <KB>/Action Items.md
 python3 "<vault>/.kb/bin/kb_actions.py" --kb "<KB dir>" --json   # same data as JSON, to reason over
 ```
-This scans the KB's notes for **open** `- [ ]` items (skipping `questions.md` and generated files), extracts the **owner** (first `[[wikilink]]` on the line) and a **due date** (ISO, `📅 YYYY-MM-DD`, `due: …`, `by …`), flags **overdue** / **due-soon**, and writes a grouped, plain-Markdown dashboard. It works without Dataview; the Overview's live `TASK` query is the plugin-powered twin.
+This scans the KB's notes for **open** `- [ ]` items (skipping `questions.md` and generated files), extracts the **owner** (first `[[wikilink]]` on the line) and a **due date** (ISO, `📅 YYYY-MM-DD`, `due: …`, `by …`), flags **overdue** / **due-soon**, and writes a grouped, plain-Markdown dashboard. It works without Dataview; the Overview's live `TASK` query is the plugin-powered twin. `kb_review.py` runs the same roll-up at the end of every ingest, update and lint, so the note stays current between `/kb-actions` runs.
 
 ## 2. Answer the question (synthesis)
 From the JSON (or the dashboard), answer concisely and cite the source notes:

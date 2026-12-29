@@ -15,7 +15,7 @@ Resolve vault + scope (client / KB) + the joiner's role (engineer, PM, designer,
 5. **First week** — entry-point notes, the top sources to read, and open questions they could pick up.
 
 ## Output
-A single tailored note `<KB>/onboarding/<role>-<date>.md`, linked from `_index.md`. Offer **kb-export** to produce a docx/pdf to hand to the person.
+A single tailored note `<KB>/Onboarding/<Role> <date>.md`, linked from `_index.md`. Offer **kb-export** to produce a docx/pdf to hand to the person.
 
 ## Composition
 Calls kb-brief, kb-people, kb-architecture, kb-decisions; optional kb-export.

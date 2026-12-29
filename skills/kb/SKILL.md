@@ -74,7 +74,8 @@ After creating/changing notes in a KB:
 2. **Log** — prepend a dated line to `log.md` (what changed, which sources).
 3. **Hot cache** — refresh `hot.md` (current focus, recently ingested, active questions).
 4. **Provenance** — `kb_manifest.py record …` for each source so `update` can detect deltas.
-5. **Commit** — if `.kb/config.json` `git_autocommit` is true: `git -C "<vault>" add -A && git -C "<vault>" commit -q -m "<op>: <summary>"`. Confirm before the first commit of a session unless already authorized.
+5. **Generated notes** — `python3 "<vault>/.kb/bin/kb_review.py" --kb "<KB dir>"` rebuilds `_review.md` and `Action Items.md`. Never edit either note by hand.
+6. **Commit** — if `.kb/config.json` `git_autocommit` is true: `git -C "<vault>" add -A && git -C "<vault>" commit -q -m "<op>: <summary>"`. Confirm before the first commit of a session unless already authorized.
 
 ## Locating scripts
 Prefer `<vault>/.kb/bin/`. If missing (older vault), re-run this skill's bundled `scripts/kb_init.py vault --path "<vault>" --name "<name>"` (idempotent; refreshes `.kb/bin/` + config without touching notes).

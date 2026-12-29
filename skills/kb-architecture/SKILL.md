@@ -10,11 +10,11 @@ Full procedure, Mermaid patterns, and depth levels: `references/codebase-pipelin
 ## Run
 1. Scan: `python3 "<vault>/.kb/bin/kb_repo_scan.py" --path "<repo>" --out "<KB>/.raw/_scan-<repo>.json"`, then `kb_manifest.py record-repo …`.
 2. Read the repo's README/`docs`/ADRs for intent (the scan gives structure; prose gives why).
-3. Create notes (depth = `.kb/config.json` `codebase_depth`), Title-Case capitalised filenames: `Architecture/<Repo> Overview.md`, `Architecture/<Repo> Dependencies.md` (Mermaid from `internal_edges`), and `Architecture/<Module>.md` per significant top-level dir.
+3. Create notes (depth = `.kb/config.json` `codebase_depth`), Title-Case capitalised filenames: `Architecture/<Repo> Overview.md`, `Architecture/<Repo> Dependencies.md` (Mermaid from `internal_edges`), and `Architecture/<Module>.md` per significant entry in the scan's `modules`.
 4. Engineers + ownership → invoke **kb-people**: `role: engineer` notes from `contributors`; an ownership map linking engineers ↔ the modules they edit most.
 
 ## Multiple repos / batch
-Spawn a **kb-repo-agent** per repo (parallel in Claude Code; sequential otherwise).
+Spawn a **kb-repo-agent** per repo (parallel in Claude Code; sequential otherwise). Each agent returns its contributors and does not write `People/` notes. After every agent has finished, run step 4 once across all repos, so each engineer gets one note.
 
 ## Update
 On a repo HEAD move: re-scan, refresh the overview's head/branch, add new contributors, revise ownership/hotspots, and reconcile the dependency graph if modules were added/removed. Bump `updated:`; don't rewrite unchanged module notes.

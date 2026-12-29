@@ -13,7 +13,7 @@ Resolve vault + scope + period (default: last 7 days, or since the last digest n
 - Notes whose `updated:` falls in the period (grep/glob frontmatter).
 
 ## Output
-A scannable, grouped digest: **New sources · New/changed decisions · New people · Repo activity** (commits, new contributors) **· Questions opened/closed · Suggested next actions** (e.g. run kb-update / kb-lint). Save to `<KB>/digests/<date>.md` on request.
+A scannable, grouped digest: **New sources · New/changed decisions · New people · Repo activity** (commits, new contributors) **· Questions opened/closed · Suggested next actions** (e.g. run kb-update / kb-lint). Save to `<KB>/Digests/<date>.md` on request.
 
 ## Composition
 Reads log / manifest / git. Suggests kb-update and kb-lint. Pairs with **kb-watch** for scheduled digests.

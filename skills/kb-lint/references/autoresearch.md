@@ -8,6 +8,8 @@ Bounded web research to fill gaps in a KB. Opt-in only: requires `autoresearch: 
 3. **Synthesize** — write the answer in the relevant note (`Concepts/`, `Entities/`, or a new `Sources/<Title>.md` tagged `#researched`), with inline citations to the URLs used.
 4. **Resolve** — remove the answered item from `questions.md`, linking to the note that now answers it.
 
+When several questions run in parallel, each agent writes only its own `Sources/` note and returns its answer. The orchestrator then updates `Concepts/`, `Entities/` and `questions.md` itself.
+
 ## Limits (defaults)
 - Max **3 rounds** per run; max **8 pages** fetched total.
 - Max **3 sources** cited per question.

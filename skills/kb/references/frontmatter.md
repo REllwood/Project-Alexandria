@@ -31,5 +31,5 @@ Every note carries YAML frontmatter. Consistent `type` + fields are what power t
 ## Conventions
 - **Provenance** — every generated note should link to at least one `source` note. Source notes carry `source_file` + `source_hash` so `update` can detect change.
 - **People as links** — when a note mentions a person, link `[[<Person>]]` and add the person to its `people:` array when material. This builds the people graph.
-- **Aliases** — use `aliases:` to capture other names/acronyms so links and search resolve (e.g. a concept "RAG" with alias "Retrieval-Augmented Generation").
+- **Aliases** — use `aliases:` to capture other names/acronyms so search and link suggestions find the note (e.g. a concept "RAG" with alias "Retrieval-Augmented Generation"). Write the link through the note, as in `[[RAG|Retrieval-Augmented Generation]]`.
 - **No invented facts** — if a field is unknown, leave it blank rather than guessing. Unknowns worth resolving go in `questions.md`.

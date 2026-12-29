@@ -50,7 +50,8 @@ alexandria/
 ├── bin/
 │   ├── install.sh         # Codex symlink + Claude plugin steps + stable scaffolder copy
 │   ├── install-project.sh # project-level install for the Claude desktop app
-│   └── selftest.sh        # no-deps confidence check (scaffold temp vault, run scripts)
+│   ├── selftest.sh        # no-deps check (scaffold temp vault, run scripts, run behaviour tests)
+│   └── selftest_cases.py  # the behaviour tests
 ├── commands/              # 17 slash-command wrappers (/kb, /alex, /kb-ingest, …)
 ├── agents/                # 4 subagents (kb-source / kb-repo / kb-research / kb-lint)
 └── skills/
@@ -151,7 +152,7 @@ Shared fields: `type`, `client`, `project`, `tags`, `status`, `created`, `update
 - **Resolve the vault:** cwd contains `.kb/config.json` → that's it; else search parents; else read `~/.alexandria/vaults.json` (`kb_init.py list-vaults`); else offer setup.
 - **Resolve the KB:** `Clients/<Client>/<Project>/`. If ambiguous, list and ask — never let sources land in the wrong KB.
 - **Quality bar** (`skills/kb/references/quality.md`): grounded + cited (no invented names/dates/numbers — unknowns go to `questions.md`), substantive (not one-liners), densely linked (zero orphans), one note per real entity (resolve aliases), honest (mark uncertainty; `[!contradiction]` for conflicts). *This is the anti-jibberish charter.*
-- **Post-write protocol** (after any change): refresh `_index` links → prepend dated `log.md` line → refresh `hot.md` → record provenance (`kb_manifest.py record`) → regenerate `_review.md` → commit if `git_autocommit`.
+- **Post-write protocol** (after any change): refresh `_index` links → prepend dated `log.md` line → refresh `hot.md` → record provenance (`kb_manifest.py record`) → regenerate `_review.md` and `Action Items.md` (`kb_review.py`) → commit if `git_autocommit`.
 - **Token mode** (`skills/kb/references/token-modes.md`): `standard` or `lean` per vault. Lean = tighter notes at ingest + bounded reading at query (search-first, ~5-note cap, answer + citations only). Grounding/citations/links are never cut; "answer lean" / "go deep" overrides per request.
 - **Properties minimised** so notes read clean; metadata still powers Dataview/graph.
 
@@ -200,9 +201,9 @@ The `kb` skill is the **router**; the rest are focused, composable capabilities.
 
 Spawned in parallel (Claude Code) for batch work; sequential elsewhere. Each writes only its own notes and **returns** structured data for the orchestrator to merge.
 
-- **`kb-source-agent`** — Process ONE staged source into notes (per the kb-ingest routine). Used for batch document ingestion.
-- **`kb-repo-agent`** — Build architecture knowledge for ONE repo (scan → overview/modules/Mermaid + engineer profiles + ownership).
-- **`kb-research-agent`** — Research ONE open question on the web and file a cited `#researched` note.
+- **`kb-source-agent`** — Turn one source, or one batch, into its own notes (per the kb-ingest routine) and return the people, concepts and decisions it found.
+- **`kb-repo-agent`** — Build architecture knowledge for ONE repo (scan → overview/modules/Mermaid + ownership) and return its contributors.
+- **`kb-research-agent`** — Research ONE open question on the web, file a cited `#researched` note, and return the answer.
 - **`kb-lint-agent`** — Read-only health scan of ONE KB; returns findings (orchestrator applies fixes).
 
 ---
@@ -222,10 +223,10 @@ All standard-library-only, idempotent.
 - **`kb_init.py`** — Scaffold vaults/clients/KBs; write `.obsidian` config + embedded note templates + vault-level AGENTS/CLAUDE; copy runtime scripts into `.kb/bin/`; manage the `~/.alexandria/vaults.json` registry.
   `vault --path --name [--git] [--client --kb]` · `client --vault --client` · `kb --vault --client --kb` · `register` · `list-vaults`
 - **`kb_manifest.py`** — Source provenance + delta. `status --kb` (new/changed/unchanged/deleted + repo HEAD moves, JSON) · `record --kb --source --notes --kind` · `record-repo` · `forget` · `touch`.
-- **`kb_repo_scan.py`** — Analyse a repo → JSON: languages, structure, entry points, dependencies, internal import graph, git contributors/hotspots/ownership/recent commits. `--path [--max-import-files] [--out]`.
-- **`kb_extract.py`** — Extract text from `.docx` (textutil→pandoc→stdlib paragraph fallback), `.pptx`, `.xlsx`, `.eml`, `.txt`. PDFs: use the Read tool. `<file> [--max-chars]`.
+- **`kb_repo_scan.py`** — Analyse a repo → JSON: languages, structure, modules, entry points, dependencies, internal import graph (Python, JavaScript, TypeScript), git contributors/hotspots/ownership/recent commits. `--path [--max-import-files] [--out]`.
+- **`kb_extract.py`** — Extract text from `.docx` (textutil→pandoc→stdlib paragraph fallback), `.pptx`, `.xlsx`, `.eml`, `.txt`. PDFs: use the Read tool. Long files print in parts, marked `PARTIAL`. `<file> [--max-chars] [--start]`.
 - **`kb_doctor.py`** — Preflight health check with ✅/⚠️/❌ + fixes. `[--vault]`.
-- **`kb_review.py`** — Generate `<KB>/_review.md` ("Needs your attention"): un-ingested sources, broken links, true orphans (no links in OR out), thin notes, open Decisions/questions. `--kb [--vault]`.
+- **`kb_review.py`** — Generate `<KB>/_review.md` ("Needs your attention"): un-ingested sources, broken links, links that open another client's page, true orphans (no links in OR out), thin notes, open Decisions/questions. Also rebuilds `Action Items.md`. `--kb [--vault]`.
 - **`kb_actions.py`** — Roll up open `- [ ]` action items → `<KB>/Action Items.md` (owner from the first wikilink, due dates via ISO/📅/`due:`/`by`, overdue + due-soon flags); plugin-free dashboard grouped by owner. `--kb [--vault] [--soon-days N] [--json]`.
 
 ---
@@ -272,7 +273,7 @@ Skill-specific: `kb-ingest/source-types`, `kb-architecture/codebase-pipeline`, `
 
 ## 16. Cross-agent portability
 
-Skills use only `name` + `description` frontmatter (kepano convention) so any Agent-Skills-compatible agent reads them. **Claude Code:** install as a plugin (bundles skills + commands + agents); user-level `~/.claude/skills` is *not* a discovery path. **Codex/OpenCode:** symlink `skills/` into `~/.codex/skills/alexandria` (recursive discovery). **Desktop app (Cowork):** no `/plugin`; install per-project via `bin/install-project.sh`. Subagents run in parallel only where the runtime supports them; otherwise the same work runs sequentially.
+Skills use only `name` + `description` frontmatter (kepano convention) so any Agent-Skills-compatible agent reads them. **Claude Code:** install as a plugin (bundles skills + commands + agents). **Codex/OpenCode:** symlink `skills/` into `~/.codex/skills/alexandria` (recursive discovery). **Desktop app (Cowork):** no `/plugin`; install per-project via `bin/install-project.sh`. Subagents run in parallel only where the runtime supports them; otherwise the same work runs sequentially.
 
 ---
 
@@ -282,13 +283,13 @@ Skills use only `name` + `description` frontmatter (kepano convention) so any Ag
 - **Big builds use real tokens/time** (parallel agents). Point it at the most valuable sources first.
 - **`kb-compose` drafts, never sends.**
 - **Data stays local** (plain Markdown). Version `.raw/` with git only if appropriate; `.gitignore` it for large/sensitive material — and don't publish a client vault.
-- **No CI/test suite yet** — `bin/selftest.sh` is the confidence check; tested by hand.
+- **No CI yet.** `bin/selftest.sh` runs the script tests. What the agent writes is still checked by hand.
 
 ---
 
 ## 18. Worked example (reference build)
 
-Built live from a real `~/Downloads` engagement folder — an enterprise client working with a delivery agency on a paid-media automation project (client/agency anonymised): ~74 source docs (decks, 10 stakeholder interviews, 54 Meetings/transcripts, planning sheets; 5 large videos referenced by path, not copied) → **178 notes** via 7 parallel agents: 51 meeting timeline notes, 55 people, 20 decisions + Decisions Log, 12 concepts, 19 sources, consolidated glossary + themed open-questions, a People Relationships Mermaid graph, a Dataview dashboard, a Canvas overview, and a one-shot Overview home — **0 unresolved links**. Cross-agent reconciliation resolved real identity conflicts (two people an early pass merged; a PMM vs an architect with the same surname; a contributor's wrong org). Demonstrates the intended flow: messy folder in → trustworthy, cited, navigable KB out.
+Built from the folder of a real client engagement (client, agency and project anonymised): ~74 source docs (decks, 10 stakeholder interviews, 54 Meetings/transcripts, planning sheets; 5 large videos referenced by path, not copied) → **178 notes** via 7 parallel agents: 51 meeting timeline notes, 55 people, 20 decisions + Decisions Log, 12 concepts, 19 sources, consolidated glossary + themed open-questions, a People Relationships Mermaid graph, a Dataview dashboard, a Canvas overview, and a one-shot Overview home — **0 unresolved links**. Cross-agent reconciliation resolved real identity conflicts (two people an early pass merged; a PMM vs an architect with the same surname; a contributor's wrong org). Demonstrates the intended flow: messy folder in → trustworthy, cited, navigable KB out.
 
 ---
 
