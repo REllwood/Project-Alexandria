@@ -682,15 +682,16 @@ def cmd_vault(args):
             except (OSError, subprocess.SubprocessError):
                 pass
 
+    first_kb = None
     if args.client and args.kb:
-        make_kb(vault, args.client, args.kb)
+        first_kb = os.path.relpath(make_kb(vault, args.client, args.kb), vault).replace(os.sep, "/")
 
     register_vault(vault, args.name)
     print(json.dumps({
         "vault": vault,
         "runtime_scripts": copied,
         "git": bool(args.git),
-        "first_kb": (f"{args.client}/{args.kb}" if args.client and args.kb else None),
+        "first_kb": first_kb,
         "registry": REGISTRY,
     }, indent=2))
 

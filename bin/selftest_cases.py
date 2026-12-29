@@ -71,6 +71,12 @@ class SetupTests(Case):
                 sections = self.review(self.new_kb(client, kb))
                 self.assertEqual(self.section(sections, "Broken links"), [])
 
+    def test_setup_reports_the_kb_folder_it_made(self):
+        vault = self.tmp / "Vault"
+        out = self.run_script("kb_init.py", "vault", "--path", vault, "--name", "T",
+                              "--client", "Acme/Widgets & Co.", "--kb", "SOW #7")
+        self.assertTrue((vault / json.loads(out)["first_kb"] / "_index.md").is_file())
+
     def test_names_with_quotes_read_back_from_the_note_properties(self):
         kb = self.new_kb('Acme "Rockets"', 'Phase "A"')
         for note in (kb / "_index.md", kb.parent / "_client.md"):
